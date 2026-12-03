@@ -18,10 +18,11 @@ end
 local S = sh("mktemp -d")
 assert(S ~= "", "mktemp -d failed")
 local function q(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
-for _, d in ipairs { "doc/handoffs", "home/My Docs", "src" } do
+for _, d in ipairs { "doc/handoffs", "home/My Docs", "src", "home/.local/share/mimi/transcripts" } do
   sh("mkdir -p " .. q(S .. "/" .. d))
 end
-for _, f in ipairs { "doc/handoffs/HR Import.zip", "home/My Docs/notes.md", "src/app.rs", "src/写真 猫.png", "src/it's.txt" } do
+for _, f in ipairs { "doc/handoffs/HR Import.zip", "home/My Docs/notes.md", "src/app.rs", "src/写真 猫.png", "src/it's.txt",
+  "src/Reunião.txt", "src/HR", "home/.local/share/mimi/transcripts/Reunião do Microsoft Teams-20261203_140130-Gravação de Reunião.txt" } do
   sh("touch " .. q(S .. "/" .. f))
 end
 
@@ -43,6 +44,9 @@ local function t(text, col, want, line)
 end
 
 local function col(text, needle) return assert(text:find(needle, 1, true), needle) - 1 end
+-- The cell of needle when every character before it is one cell wide (the
+-- accents and box drawing below): col counts bytes, which those are more of.
+local function cell(text, needle) return utf8.len(text:sub(1, col(text, needle))) end
 
 -- The case that started it: a name with a space, between backticks.
 local s = "The handoff is `doc/handoffs/HR Import.zip`, unzip it."
@@ -86,6 +90,32 @@ t(s, col(s, "app"), "/src/app.rs")
 s = "写真 `src/写真 猫.png` and src/app.rs"
 t(s, 10, "/src/写真 猫.png")
 t(s, 31, "/src/app.rs")
+-- Accents and other letters past ASCII are part of a plain word.
+s = "wrote src/Reunião.txt"
+t(s, cell(s, "Reuni"), "/src/Reunião.txt")
+t(s, cell(s, "txt"), "/src/Reunião.txt")
+-- The case that started this: a name with spaces and accents, drawn by
+-- Claude Code without the backticks its Markdown had, and between its
+-- borders. Every word of it opens the whole.
+local long = "~/.local/share/mimi/transcripts/Reunião do Microsoft Teams-20261203_140130-Gravação de Reunião.txt"
+local want = "/home/.local/share/mimi/transcripts/Reunião do Microsoft Teams-20261203_140130-Gravação de Reunião.txt"
+s = "│ Here: " .. long .. " │"
+for _, needle in ipairs { "~/", "transcripts", "do Micro", "Teams-", "Gravação", "de Reuni", "txt" } do
+  t(s, cell(s, needle), want)
+end
+t(s, cell(s, "Here"), nil)
+-- Unmarked, relative, and the punctuation after it is not part of it.
+s = "The handoff is doc/handoffs/HR Import.zip, unzip it."
+t(s, cell(s, "Import"), "/doc/handoffs/HR Import.zip")
+t(s, cell(s, "doc/"), "/doc/handoffs/HR Import.zip")
+-- The longest name that exists wins over a shorter one that also does.
+s = "in src/HR Import.zip"
+t(s, cell(s, "HR"), "/src/HR")
+s = "in doc/handoffs/HR Import.zip"
+t(s, cell(s, "HR"), "/doc/handoffs/HR Import.zip")
+-- Two spaces are a gap between columns: the reach stops there.
+s = "doc/handoffs/HR  Import.zip"
+t(s, cell(s, "Import"), nil)
 -- Past the end of the line.
 t("src/app.rs", 40, nil)
 

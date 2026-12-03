@@ -33,8 +33,12 @@ Needs: nvim and yazi (both options), `xdg-open`, and `wl-copy` (Wayland) for cop
 A path is taken as the pane's shell would: relative to its directory, `~`
 for home. A name with spaces in it is found whole between backticks or
 quotes (`doc/HR Import.zip`, "My Notes.md"), or with its spaces escaped
-(`HR\ Import.zip`); unmarked, the click takes the word under it. Text that is not an existing file or directory is left alone, so
-the click does nothing there. Alt+click works the same as Ctrl+click.
+(`HR\ Import.zip`). Unmarked, as Claude Code draws `code` without its
+backticks, the click takes the longest run of words around it, joined across
+single spaces, that names something on disk, else the word under it.
+Accented and other non-ASCII letters are part of a name (`Reunião`). Text
+that is not an existing file or directory is left alone, so the click does
+nothing there. Alt+click works the same as Ctrl+click.
 The editor and the file manager open in a tiled pane, or in a float when
 `openpath.open_in` says so (`openpath.float_size` percent of the workspace;
 needs a ranma with `ranma.open`, and an older one opens a tile).

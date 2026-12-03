@@ -7,6 +7,24 @@ local M = {}
 -- Characters a path is made of, as a compiler or `ls` prints one.
 local PATHCHAR = "^[%w%._%-/~+@,=]$"
 
+-- Lua's %w is ASCII, so a name such as "Reunião.txt" or "写真.png" would
+-- end at its first accent. Any character past ASCII is a path character
+-- except what a terminal draws around text: the no-break space, guillemets,
+-- typographic quotes and dashes and the ellipsis (General Punctuation), box
+-- drawing and blocks (a TUI's borders, Claude Code's among them), and CJK
+-- punctuation.
+local function wide_pathchar(c)
+  local cp = utf8.codepoint(c)
+  if cp < 0x80 then return false end
+  return not (cp == 0xA0 or cp == 0xAB or cp == 0xBB or cp >= 0x2000 and cp <= 0x206F
+    or cp >= 0x2500 and cp <= 0x259F or cp >= 0x3000 and cp <= 0x303F or cp == 0xFEFF)
+end
+
+local function pathchar(c)
+  if c:match(PATHCHAR) then return true end
+  return #c > 1 and utf8.len(c) == 1 and wide_pathchar(c)
+end
+
 -- How many cells a character takes: the wide ranges a terminal draws two
 -- cells wide (CJK, Hangul, fullwidth forms, emoji), combining marks none.
 -- The same table as winpath.lua's.
@@ -88,7 +106,7 @@ local function word(chars, k)
   local function part(i)
     local c = chars[i]
     if not c then return false end
-    if c:match(PATHCHAR) or c == ":" then return true end
+    if pathchar(c) or c == ":" then return true end
     if c == "\\" then return chars[i + 1] == " " end
     if c == " " then return chars[i - 1] == "\\" end
     return false
@@ -98,14 +116,56 @@ local function word(chars, k)
   while a > 1 and part(a - 1) do a = a - 1 end
   while b < #chars and part(b + 1) do b = b + 1 end
   local w = table.concat(chars, "", a, b):gsub("\\ ", " ")
-  return (w:gsub("^[:,]+", ""):gsub("[.,:;]+$", ""))
+  return (w:gsub("^[:,]+", ""):gsub("[.,:;]+$", "")), a, b
+end
+
+-- How many words on each side of the click an unmarked name with spaces may
+-- reach. A click tries at most (SPAN + 1)^2 names, each one stat.
+local SPAN = 8
+
+-- The names with spaces that could be under the click when nothing marks
+-- where one starts and ends, as when Markdown is drawn without its backticks
+-- (Claude Code does that to `code`): the word under it joined with its
+-- neighbours across single spaces, longest first. Two spaces in a row are a
+-- gap between columns, not part of a name, and stop the reach.
+local function spans(chars, k)
+  local _, a, b = word(chars, k)
+  if not a then return {} end
+  local function start_of(j)
+    while j > 1 and word(chars, j - 1) and chars[j - 1] ~= " " do j = j - 1 end
+    return j
+  end
+  local starts, ends = { a }, { b }
+  local i = a
+  while #starts <= SPAN and i > 2 and chars[i - 1] == " " and chars[i - 2] ~= " " and word(chars, i - 2) do
+    i = start_of(i - 2)
+    starts[#starts + 1] = i
+  end
+  i = b
+  while #ends <= SPAN and chars[i + 1] == " " and chars[i + 2] and chars[i + 2] ~= " " and word(chars, i + 2) do
+    local _, _, e = word(chars, i + 2)
+    i = e
+    ends[#ends + 1] = i
+  end
+  local out = {}
+  for _, x in ipairs(starts) do
+    for _, y in ipairs(ends) do
+      if x ~= a or y ~= b then
+        local s = table.concat(chars, "", x, y):gsub("^[:,]+", ""):gsub("[.,:;]+$", "")
+        out[#out + 1] = { s = s, len = y - x }
+      end
+    end
+  end
+  table.sort(out, function(p, q) return p.len > q.len end)
+  return out
 end
 
 -- The path under cell `col` (0-based) of `text` that names something that
 -- exists: `path, kind, line`, or nil. A name with spaces in it is found
 -- whole when it sits between backticks or quotes (`doc/HR Import.zip`), or
 -- with its spaces escaped; tried before the plain word, and kept only when
--- it exists. `opts`: `cwd` and `home` resolve a relative path, `kind` says
+-- it exists. Unmarked, the words around the click joined across single
+-- spaces are tried next, longest first, and the first that exists wins. `opts`: `cwd` and `home` resolve a relative path, `kind` says
 -- what is at one (winpath's, for tests a stand-in).
 function M.at(text, col, opts)
   local chars, k = split(text, col)
@@ -125,7 +185,11 @@ function M.at(text, col, opts)
     local path, what, line = try(between(chars, k, mark))
     if path then return path, what, line end
   end
-  return try(word(chars, k))
+  for _, cand in ipairs(spans(chars, k)) do
+    local path, what, line = try(cand.s)
+    if path then return path, what, line end
+  end
+  return try((word(chars, k)))
 end
 
 return M
