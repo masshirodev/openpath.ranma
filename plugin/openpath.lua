@@ -27,6 +27,10 @@
 -- the keyboard and opened there (`ranma.open_here`), since there is no screen
 -- here: ctrl+click, and "open on this desktop" in the list. Other kinds are
 -- not carried. Needs a ranma with `ranma.open_here` on both sides.
+-- Any file, of any kind, can be kept instead: "download to this desktop" in
+-- the list copies it into the Downloads folder of the machine at the
+-- keyboard and opens that folder there (`ranma.download_here`; needs a ranma
+-- with it on both sides, and is not offered without).
 --
 -- Under WSL, a Windows path is the Linux path it names: `C:\Users\me\a.rs:12`
 -- (or `C:/...`, or `(12,5)` as MSVC prints a line) is `/mnt/c/Users/me/a.rs`,
@@ -124,6 +128,12 @@ end
 -- files for this one.
 local function far()
   return ranma.has("open_here") and ranma.client().outer
+end
+
+-- Whether a file here can be downloaded to the machine at the keyboard:
+-- only when that is another machine, since here it is in its folder already.
+local function far_download()
+  return far() and ranma.has("download_here")
 end
 
 -- A file opened with the desktop's opener: here, or on the machine at the
@@ -281,6 +291,14 @@ function on_path(e, path, k, line, win)
         { label = "copy the path", detail = path, act = "copy" },
       }
     end
+    if k ~= "dir" and far_download() then
+      -- Beside "open on this desktop", before the copies.
+      local at = 0
+      for i, it in ipairs(items) do if it.act == "xdg" then at = i end end
+      table.insert(items, at + 1, {
+        label = "download to this desktop", detail = "into Downloads, then open the folder", act = "download",
+      })
+    end
     if win then
       local winned = W.backslashed(win)
       -- Windows' own opener, before the copies: under WSL xdg-open is
@@ -305,6 +323,7 @@ function on_path(e, path, k, line, win)
         elseif item.act == "xdg" then
           if k == "dir" then xdg(path) else open_file(path) end
         elseif item.act == "xdg-dir" then xdg(dir)
+        elseif item.act == "download" then ranma.download_here(path)
         elseif item.act == "content" then copy_content(path)
         elseif item.act == "copy" then ranma.copy(path)
         elseif item.act == "win-open" then W.explorer({ W.backslashed(win) })

@@ -48,6 +48,10 @@ the VPS), a picture, a PDF, audio or video is fetched to the machine at
 the keyboard and opened there (`ranma.open_here`), since there is no screen
 here: ctrl+click, and "open on this desktop" in the list. Other kinds are
 not carried. Needs a ranma with `ranma.open_here` on both sides.
+Any file, of any kind, can be kept instead: "download to this desktop" in
+the list copies it into the Downloads folder of the machine at the
+keyboard and opens that folder there (`ranma.download_here`; needs a ranma
+with it on both sides, and is not offered without).
 
 Under WSL, a Windows path is the Linux path it names: `C:\Users\me\a.rs:12`
 (or `C:/...`, or `(12,5)` as MSVC prints a line) is `/mnt/c/Users/me/a.rs`,
