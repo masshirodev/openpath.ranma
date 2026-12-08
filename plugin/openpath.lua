@@ -112,8 +112,12 @@ local function open_dir(path)
   open_pane(ranma.get("openpath.files") .. " " .. quote(path))
 end
 
+-- setsid: without a desktop session xdg-open runs the program in the
+-- foreground (Evince for a PDF), so it must not share the process group
+-- ranma kills at a spawn's timeout, or the viewer closes ten seconds after
+-- it opens.
 local function xdg(path)
-  ranma.spawn({ "xdg-open", path }, { timeout = 10 })
+  ranma.spawn("setsid -f xdg-open " .. quote(path) .. " >/dev/null 2>&1", { timeout = 10 })
 end
 
 -- Whether the screen is on another machine, with a ranma there to open
