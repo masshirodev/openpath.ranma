@@ -30,7 +30,14 @@
 -- Any file, of any kind, can be kept instead: "download to this desktop" in
 -- the list copies it into the Downloads folder of the machine at the
 -- keyboard and opens that folder there (`ranma.download_here`; needs a ranma
--- with it on both sides, and is not offered without).
+-- with it on both sides, and is not offered without). On Android the file is
+-- announced to the phone (Files, the gallery) instead of a folder opened.
+--
+-- On a touch screen (a phone driving, `ranma.client().mobile`) there is no
+-- right click, so a ctrl+tap opens the list instead of acting at once:
+-- mobile.ranma's ⇣ button latches Ctrl for the next tap (ranma with
+-- `latch.tap`), and the list has "download to this desktop".
+-- `openpath.touch_list` turns it off.
 --
 -- Under WSL, a Windows path is the Linux path it names: `C:\Users\me\a.rs:12`
 -- (or `C:/...`, or `(12,5)` as MSVC prints a line) is `/mnt/c/Users/me/a.rs`,
@@ -70,6 +77,10 @@ ranma.option("openpath.open_in", {
 ranma.option("openpath.float_size", {
   type = "int", min = 10, max = 100, step = 5, default = 80,
   name = "Float size", desc = "The float's width and height, in percent of the workspace, when opening in a float.",
+})
+ranma.option("openpath.touch_list", {
+  type = "bool", default = true,
+  name = "List on a tap", desc = "While a phone or tablet drives, a ctrl+tap opens the list (there is no right click on a touch screen).",
 })
 ranma.option("openpath.windows_paths", {
   type = "bool", default = true,
@@ -296,7 +307,7 @@ function on_path(e, path, k, line, win)
       local at = 0
       for i, it in ipairs(items) do if it.act == "xdg" then at = i end end
       table.insert(items, at + 1, {
-        label = "download to this desktop", detail = "into Downloads, then open the folder", act = "download",
+        label = "download to this desktop", detail = "into its Downloads folder", act = "download",
       })
     end
     if win then
@@ -334,7 +345,19 @@ function on_path(e, path, k, line, win)
   end
 end
 
+-- A touch screen has no right click: there, a ctrl+tap is the list.
+local function touched(e)
+  if e.button ~= "left" or not ranma.get("openpath.touch_list") then return e end
+  local c = ranma.client and ranma.client()
+  if not (c and c.mobile) then return e end
+  local t = {}
+  for k, v in pairs(e) do t[k] = v end
+  t.button = "right"
+  return t
+end
+
 ranma.on("click", function(e)
+  e = touched(e)
   local l = link_at(e)
   if l and on_link(e, l) then return end
   local path, k, line, win = target(e)

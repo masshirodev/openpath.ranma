@@ -51,7 +51,14 @@ not carried. Needs a ranma with `ranma.open_here` on both sides.
 Any file, of any kind, can be kept instead: "download to this desktop" in
 the list copies it into the Downloads folder of the machine at the
 keyboard and opens that folder there (`ranma.download_here`; needs a ranma
-with it on both sides, and is not offered without).
+with it on both sides, and is not offered without). On Android the file is
+announced to the phone (Files, the gallery) instead of a folder opened.
+
+On a touch screen (a phone driving, `ranma.client().mobile`) there is no
+right click, so a ctrl+tap opens the list instead of acting at once:
+mobile.ranma's ⇣ button latches Ctrl for the next tap (ranma with
+`latch.tap`), and the list has "download to this desktop".
+`openpath.touch_list` turns it off.
 
 Under WSL, a Windows path is the Linux path it names: `C:\Users\me\a.rs:12`
 (or `C:/...`, or `(12,5)` as MSVC prints a line) is `/mnt/c/Users/me/a.rs`,
@@ -86,6 +93,7 @@ In ranma's settings panel under `openpath`, or with hako's `opts` (`{ "masshirod
 | `openpath.files` | `"yazi"` | What a directory opens in. |
 | `openpath.open_in` | `"tile"` | Whether the editor and the file manager open in a tiled pane (`"tile"`) or a floating one (`"float"`). |
 | `openpath.float_size` | `80` | The float's width and height, in percent of the workspace (10 to 100), when opening in a float. |
+| `openpath.touch_list` | `true` | While a phone or tablet drives the screen, a ctrl+tap opens the list rather than acting, since a touch screen has no right click. |
 | `openpath.windows_paths` | `true` | Under WSL, take a Windows path (`C:\...`, `\\wsl$\...`) as the Linux path it names: ctrl+click opens it, and ctrl+right-click adds open with Windows, show in Explorer and copy the Windows path. Does nothing off WSL. |
 
 ## License
